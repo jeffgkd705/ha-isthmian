@@ -55,7 +55,33 @@ function paintCard(el, html) {
   const attr = (n) => (m[2].match(new RegExp(`${n}="([^"]*)"`)) || [])[1] || '';
   if (root.__card.className !== attr('class')) root.__card.className = attr('class');
   if ((root.__card.getAttribute('style') || '') !== attr('style')) root.__card.setAttribute('style', attr('style'));
-  if (root.__html !== m[3]) { root.__html = m[3]; root.__body.innerHTML = m[3]; }
+  if (root.__html !== m[3]) {
+    root.__html = m[3];
+    const next = document.createElement('template');
+    next.innerHTML = m[3];
+    morph(root.__body, next.content);
+  }
+}
+
+// Make cur's children match next's, keeping every node that is still there and changing only text and attributes.
+// Replacing them all (innerHTML) also re-creates the tapped port and every icon; the mobile apps' web views then lose
+// the scroll position, on each tap and on every update.
+function morph(cur, next) {
+  const a = [...cur.childNodes];
+  const b = [...next.childNodes];
+  b.forEach((n, i) => {
+    const o = a[i];
+    if (!o) return cur.appendChild(n);
+    if (o.nodeType !== n.nodeType || o.nodeName !== n.nodeName) return cur.replaceChild(n, o);
+    if (n.nodeType !== Node.ELEMENT_NODE) {
+      if (o.nodeValue !== n.nodeValue) o.nodeValue = n.nodeValue;
+      return;
+    }
+    for (const at of [...o.attributes]) if (!n.hasAttribute(at.name)) o.removeAttribute(at.name);
+    for (const at of [...n.attributes]) if (o.getAttribute(at.name) !== at.value) o.setAttribute(at.name, at.value);
+    morph(o, n);
+  });
+  a.slice(b.length).forEach((o) => o.remove());
 }
 
 // Isthmian devices that have ports, as [device_id, device] sorted by name.
