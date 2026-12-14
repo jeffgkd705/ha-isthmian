@@ -39,7 +39,7 @@ Both take any entity of the port (e.g. its link sensor) and return their result,
 ## Requirements
 
 - Home Assistant 2026.2 or later (tested on 2026.2.3 and 2026.10.0)
-- A self-hosted UISP server (tested with UISP 3.1.65: ER-4, ES-10X, ES-8-150W, ES-24-Lite)
+- A self-hosted UISP server (tested with UISP 3.1.65 and 3.1.73: ER-4, ES-10X, ES-8-150W, ES-24-Lite)
 - A UISP API token (**UISP → Settings → Users → API Tokens**, as an admin). A read-only token is enough for monitoring; PoE and port control need a token with write access.
 
 ## Install
@@ -47,7 +47,7 @@ Both take any entity of the port (e.g. its link sensor) and return their result,
 1. In HACS, add `https://github.com/jeffgkd705/ha-isthmian` as a custom repository (type: Integration) and install **Isthmian for UISP**. Or copy `custom_components/uisp_nms` into your Home Assistant `config/custom_components/` folder.
 2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Isthmian for UISP**. Enter the UISP URL (e.g. `https://uisp.example.com`) and the API token.
-4. If UISP uses its default self-signed certificate, you are shown its SHA-256 fingerprint. Check it matches your server (for example in the browser's certificate viewer) and submit to trust exactly that certificate. If the certificate is ever replaced, the integration stops connecting until you confirm the new one with **Reconfigure**.
+4. If UISP uses its default self-signed certificate, you are shown its SHA-256 fingerprint. Check it matches your server (for example in the browser's certificate viewer) and submit to trust exactly that certificate. If that certificate is ever replaced by another self-signed one, the integration stops connecting until you confirm the new one with **Reconfigure**. If UISP gets a certificate that verifies normally (e.g. from Let's Encrypt), the integration notices, stops pinning and carries on, so renewals don't interrupt it.
 
 ## Dashboard card
 

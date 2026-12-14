@@ -16,6 +16,7 @@ from pytest_homeassistant_custom_component.common import (
 from custom_components.uisp_nms.api import UispAuthError, UispConnectionError
 from custom_components.uisp_nms.const import (
     CARD_URL,
+    CONF_FINGERPRINT,
     DOMAIN,
     SERVICE_CABLE_TEST,
     SERVICE_GET_PORT_CLIENTS,
@@ -384,3 +385,44 @@ async def test_cable_test(hass: HomeAssistant, config_entry, fake_uisp: FakeUisp
             blocking=True, return_response=True,
         )
     assert len(fake_uisp.cable_tests) == 1
+
+
+async def test_pin_dropped_when_certificate_becomes_trusted(
+    hass: HomeAssistant, config_entry, fake_uisp: FakeUisp
+) -> None:
+    """A pinned self-signed certificate replaced by a trusted one: the pin is dropped and the entry reloads."""
+    await _setup(hass, config_entry)
+    fake_uisp.certificate = "trusted"
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+
+    assert CONF_FINGERPRINT not in config_entry.data
+    assert config_entry.state is ConfigEntryState.LOADED
+    assert config_entry.runtime_data.client._ssl is True
+    assert hass.states.get("sensor.family_room_switch_2_cpu_usage").state == "18"
+
+
+async def test_pin_dropped_at_startup(hass: HomeAssistant, config_entry, fake_uisp: FakeUisp) -> None:
+    """The same when the certificate was replaced while Home Assistant was down."""
+    fake_uisp.certificate = "trusted"
+    config_entry.add_to_hass(hass)
+    await hass.config_entries.async_setup(config_entry.entry_id)
+    await hass.async_block_till_done()
+
+    assert CONF_FINGERPRINT not in config_entry.data
+    assert config_entry.state is ConfigEntryState.LOADED
+
+
+async def test_pin_kept_when_new_certificate_untrusted(
+    hass: HomeAssistant, config_entry, fake_uisp: FakeUisp
+) -> None:
+    """A replacement that doesn't verify either keeps the pin: the user must confirm it with Reconfigure."""
+    await _setup(hass, config_entry)
+    fake_uisp.certificate = "untrusted"
+
+    async_fire_time_changed(hass, dt_util.utcnow() + timedelta(seconds=31))
+    await hass.async_block_till_done()
+
+    assert config_entry.data[CONF_FINGERPRINT]
+    assert hass.states.get("sensor.family_room_switch_2_cpu_usage").state == "unavailable"

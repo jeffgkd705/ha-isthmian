@@ -6,9 +6,11 @@ from collections.abc import Generator
 from typing import Any
 from unittest.mock import AsyncMock, patch
 
+import aiohttp
 import pytest
 from pytest_homeassistant_custom_component.common import MockConfigEntry
 
+from custom_components.uisp_nms.api import UispCertificateError
 from custom_components.uisp_nms.const import CONF_FINGERPRINT, DOMAIN
 from homeassistant.const import CONF_API_TOKEN, CONF_URL
 
@@ -158,6 +160,9 @@ class FakeUisp:
         self.mac_table = list(MAC_TABLE)
         self.mac_refreshes = 0
         self.cable_tests: list[tuple[str, str]] = []
+        # The certificate UISP serves: "original" (matches the pin), "trusted"
+        # (replaced by one that verifies normally) or "untrusted" (replaced by another self-signed one).
+        self.certificate = "original"
 
     async def get_devices(self) -> list[dict[str, Any]]:
         return copy.deepcopy(self.devices)
@@ -185,6 +190,9 @@ def fake_uisp() -> Generator[FakeUisp]:
     fake = FakeUisp()
 
     async def request(self, method: str, path: str, payload: Any = None, timeout: float = 0) -> Any:
+        pinned = isinstance(self._ssl, aiohttp.Fingerprint)
+        if fake.certificate == "untrusted" or (fake.certificate == "trusted" and pinned):
+            raise UispCertificateError("certificate mismatch")
         parts = path.split("?")[0].split("/")
         if method == "GET" and path.endswith("/devices"):
             return await fake.get_devices()

@@ -10,13 +10,16 @@ import time
 from typing import Any
 
 from homeassistant.config_entries import ConfigEntry
+from homeassistant.const import CONF_API_TOKEN, CONF_URL
 from homeassistant.core import CALLBACK_TYPE, HassJob, HomeAssistant
 from homeassistant.exceptions import ConfigEntryAuthFailed, HomeAssistantError
+from homeassistant.helpers.aiohttp_client import async_get_clientsession
 from homeassistant.helpers.event import async_call_later
 from homeassistant.helpers.update_coordinator import DataUpdateCoordinator, UpdateFailed
 
 from .api import UispAuthError, UispCertificateError, UispClient, UispError
 from .const import (
+    CONF_FINGERPRINT,
     DEFAULT_SCAN_INTERVAL,
     DEVICE_STATUS_ACTIVE,
     DEVICE_TYPE_SWITCH,
@@ -235,6 +238,32 @@ class UispCoordinator(DataUpdateCoordinator[dict[str, UispDeviceData]]):
             self._cancel_refresh = None
         await super().async_shutdown()
 
+    async def _async_unpin_trusted_certificate(self) -> bool:
+        """Stop pinning UISP's certificate if UISP now has one that verifies normally.
+
+        A pin stands in for verification of UISP's self-signed certificate. Once UISP
+        serves a publicly trusted certificate (e.g. Let's Encrypt), the pin would only
+        break on every renewal, so it is dropped and the entry reloaded.
+        """
+        entry = self.config_entry
+        if not entry.data.get(CONF_FINGERPRINT):
+            return False
+        client = UispClient(
+            entry.data[CONF_URL], entry.data[CONF_API_TOKEN], async_get_clientsession(self.hass)
+        )
+        try:
+            await client.get_devices()
+        except UispError:
+            return False
+        _LOGGER.warning(
+            "%s now has a certificate that verifies normally; no longer pinning its fingerprint",
+            entry.data[CONF_URL],
+        )
+        data = {k: v for k, v in entry.data.items() if k != CONF_FINGERPRINT}
+        self.hass.config_entries.async_update_entry(entry, data=data)
+        self.hass.config_entries.async_schedule_reload(entry.entry_id)
+        return True
+
     async def _async_update_data(self) -> dict[str, UispDeviceData]:
         """Fetch devices, then interfaces of each connected device."""
         try:
@@ -263,6 +292,11 @@ class UispCoordinator(DataUpdateCoordinator[dict[str, UispDeviceData]]):
         except UispAuthError as err:
             raise ConfigEntryAuthFailed(str(err)) from err
         except UispCertificateError as err:
+            if await self._async_unpin_trusted_certificate():
+                raise UpdateFailed(
+                    "UISP's certificate was replaced by one that verifies normally; "
+                    "reloading without the pinned fingerprint"
+                ) from err
             raise UpdateFailed(
                 f"UISP certificate problem: {err}. If UISP's certificate was "
                 "replaced, use Reconfigure on the integration to trust the new one"
