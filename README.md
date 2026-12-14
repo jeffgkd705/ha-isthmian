@@ -44,7 +44,10 @@ Both take any entity of the port (e.g. its link sensor) and return their result,
 
 ## Install
 
-1. In HACS, add `https://github.com/jeffgkd705/ha-isthmian` as a custom repository (type: Integration) and install **Isthmian for UISP**. Or copy `custom_components/uisp_nms` into your Home Assistant `config/custom_components/` folder.
+1. Add the repository and install it:
+   - **Home Assistant 2026.11 or later:** in **Settings → Marketplace**, select **Add from link** (upper right), enter `jeffgkd705/ha-isthmian` under **GitHub link** and select **Add**. Adding a repository by link needs a GitHub connection; the Marketplace asks for one if you haven't connected yet. Then open **Isthmian for UISP** and select **Install**.
+   - **Older versions, with HACS:** add `https://github.com/jeffgkd705/ha-isthmian` as a custom repository (type: Integration) and install **Isthmian for UISP**.
+   - **Manually:** copy `custom_components/uisp_nms` into your Home Assistant `config/custom_components/` folder.
 2. Restart Home Assistant.
 3. **Settings → Devices & services → Add integration → Isthmian for UISP**. Enter the UISP URL (e.g. `https://uisp.example.com`) and the API token.
 4. If UISP uses its default self-signed certificate, you are shown its SHA-256 fingerprint. Check it matches your server (for example in the browser's certificate viewer) and submit to trust exactly that certificate. If that certificate is ever replaced by another self-signed one, the integration stops connecting until you confirm the new one with **Reconfigure**. If UISP gets a certificate that verifies normally (e.g. from Let's Encrypt), the integration notices, stops pinning and carries on, so renewals don't interrupt it.
